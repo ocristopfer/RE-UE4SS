@@ -8,6 +8,11 @@ name: Linux CI
 on:
   pull_request:
     branches: [linux]
+    # Nothing that changes the build: no CI (the release workflow calls it anyway when needed).
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".github/ISSUE_TEMPLATE/**"
   workflow_dispatch:
   workflow_call:
 

@@ -111,11 +111,15 @@ python3 tools/linux-layouts/ue_vtable_layout.py <executable> assets/VTableLayout
 
 The fork follows upstream on its own; what runs where:
 
-- **Sync** (`.github/workflows/linux-sync.yml`, daily, GitHub): `main` of this fork and of
+- **Sync** (`.github/workflows/linux-sync.yml`, Mondays and Thursdays or by hand, GitHub): `main` of this fork and of
   `ocristopfer/UEPseudo` fast-forward to `UE4SS-RE/RE-UE4SS` and `Re-UE4SS/UEPseudo`; upstream
   `main` is merged into `linux` on the branch `sync/upstream` (`tools/linux-release/sync_upstream.sh`)
   and a pull request is opened. When upstream moved the UEPseudo pin, the pin becomes our UEPseudo
   merge, which must contain upstream's. A conflict opens an issue (label `upstream-sync`) instead.
+  The merge commits are dated from their inputs, so a run with nothing new upstream reproduces the
+  same commits and pushes nothing: CI does not rebuild an open sync pull request for nothing.
+  GitHub turns off Actions on forks that look like they waste compute; keep schedules rare here
+  (upstream's own workflows stay disabled in the fork, and CodeQL default setup stays off).
 - **CI** (`.github/workflows/linux-ci.yml`, every pull request into `linux`, GitHub): the Clang
   build and the tests of `tests/linux`, none of which needs a game: the Itanium vtable shift and the
   ProcessLocalScriptFunction tail jump, the scanner over a real ELF image, the exported symbols, the

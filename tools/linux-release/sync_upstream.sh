@@ -11,7 +11,7 @@
 #      the commit upstream pinned (checked).
 #   4. Both sync branches are pushed; the workflow opens the pull request into `linux`, where CI
 #      builds and tests it. Nothing reaches `linux` without that.
-# Writes <out-dir>/status (up-to-date|merged|conflict), <out-dir>/summary.md and, on a conflict,
+# Writes <out-dir>/status (up-to-date|unchanged|merged|conflict), <out-dir>/summary.md and, on a conflict,
 # <out-dir>/conflicts.txt. Nothing is pushed on a conflict.
 set -euo pipefail
 out=$(mkdir -p "$1" && cd "$1" && pwd)
@@ -38,6 +38,11 @@ git fetch -q --no-recurse-submodules origin main linux
 git fetch -q --no-recurse-submodules upstream main
 git -C "$sub" fetch -q origin main linux
 git -C "$sub" fetch -q upstream main
+# The merge commits get a date taken from their inputs, not the clock: the same inputs give the same
+# commit ids on every run, so an unchanged upstream leaves the sync branches (and CI) alone.
+stamp=$( { git log -1 --format=%ct upstream/main; git log -1 --format=%ct origin/linux
+           git -C "$sub" log -1 --format=%ct upstream/main; } | sort -n | tail -1)
+export GIT_AUTHOR_DATE="$stamp +0000" GIT_COMMITTER_DATE="$stamp +0000"
 
 conflict() { # <repo label> <files...>
     local label=$1; shift
@@ -118,7 +123,17 @@ else
 fi
 
 # 4. Push the sync branches (the UEPseudo one first: the RE-UE4SS commit points into it).
-[ $sub_changed = 1 ] && git -C "$sub" push -q -f origin "HEAD:refs/heads/$branch"
+# The merge is redone on every run with a new commit id; when the sync branch already holds the same
+# tree (nothing new upstream since the last run, pull request still open), nothing is pushed, so CI
+# does not build the same code again. The tree includes the UEPseudo gitlink, so this covers both.
+if git fetch -q origin "refs/heads/$branch" 2>/dev/null \
+    && [ "$(git rev-parse FETCH_HEAD^{tree})" = "$(git rev-parse HEAD^{tree})" ] \
+    && git merge-base --is-ancestor origin/linux FETCH_HEAD; then
+    echo unchanged > "$out/status"
+    echo "\`$branch\` already holds this merge; nothing pushed." | tee "$out/summary.md"
+    exit 0
+fi
+if [ $sub_changed = 1 ]; then git -C "$sub" push -q -f origin "HEAD:refs/heads/$branch"; fi
 git push -q -f origin "HEAD:refs/heads/$branch"
 echo merged > "$out/status"
 {
